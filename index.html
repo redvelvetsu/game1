@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+
+<meta name="viewport"
+content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+<title>EROWNIE GAME</title>
+
+<style>
+html,body{
+  margin:0;
+  padding:0;
+  width:100%;
+  height:100%;
+  background:black;
+  overflow:hidden;
+}
+
+#container{
+  width:360px;
+  height:640px;
+  position:absolute;
+  top:50%;
+  left:50%;
+  transform-origin:center center;
+}
+
+canvas{
+  width:360px;
+  height:640px;
+  image-rendering:pixelated;
+  background:black;
+  display:block;
+}
+
+#fs{
+  position:fixed;
+  bottom:12px;
+  right:12px;
+  z-index:99;
+  padding:8px 12px;
+  font:12px monospace;
+  background:#00ff6a;
+  border:none;
+  border-radius:6px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="container">
+  <canvas id="game" width="360" height="640"></canvas>
+</div>
+
+<button id="fs">TAM EKRAN</button>
+
+<script>
+/* ===== TAM EKRAN ORAN KORUMA ===== */
+const container = document.getElementById("container");
+
+function resize(){
+  const scale = Math.min(
+    window.innerWidth / 360,
+    window.innerHeight / 640
+  );
+
+  container.style.transform =
+    `translate(-50%, -50%) scale(${scale})`;
+}
+
+window.addEventListener("resize", resize);
+resize();
+
+/* ===== OYUN KODUN (DEĞİŞMEDİ) ===== */
+const c=document.getElementById("game"),ctx=c.getContext("2d");
+
+let scene="menu",frame=0,score=0;
+let outfit="green";
+const groundY=480,WIN_SCORE=1500;
+
+const player={x:80,y:groundY-64,w:28,h:64,vy:0,onGround:true};
+let rocks=[],stars=[],trees=[],roadOffset=0;
+
+for(let i=0;i<60;i++) stars.push({x:Math.random()*360,y:Math.random()*480});
+for(let i=0;i<6;i++) trees.push({x:i*160});
+
+function spawnRock(){
+  rocks.push({x:360,y:groundY-24,w:24,h:24});
+}
+
+c.addEventListener("click",(e)=>{
+ const r=c.getBoundingClientRect();
+ const x=(e.clientX-r.left)*(360/r.width);
+ const y=(e.clientY-r.top)*(640/r.height);
+
+ if(scene==="menu") scene="kips";
+ else if(scene==="kips") scene="select";
+ else if(scene==="select"){
+  if(x>40&&x<160&&y>400&&y<440){outfit="green";scene="game";}
+  if(x>200&&x<320&&y>400&&y<440){outfit="purple";scene="game";}
+ }
+ else if(scene==="game"&&player.onGround){
+  player.vy=-14;player.onGround=false;
+ }
+ else if(scene==="win"||scene==="over"){
+  reset();scene="menu";
+ }
+});
+
+function reset(){
+ score=0;rocks=[];
+ player.y=groundY-player.h;
+ player.vy=0;
+}
+
+function drawStars(){
+ ctx.fillStyle="white";
+ stars.forEach(s=>ctx.fillRect(s.x,s.y,2,2));
+}
+
+function drawPlayer(px,py,blink=false){
+ ctx.fillStyle="#fff";
+ ctx.font="10px monospace";
+ ctx.textAlign="center";
+ ctx.fillText("BERK",px+14,py-6);
+
+ ctx.fillStyle="#f1c27d";
+ ctx.fillRect(px,py,28,28);
+ ctx.fillStyle="#000";
+ ctx.fillRect(px,py,28,6);
+
+ if(!blink||frame%40<20){
+  ctx.fillRect(px+6,py+12,4,4);
+  ctx.fillRect(px+18,py+12,4,4);
+ }
+
+ ctx.fillStyle=outfit==="green"?"#1b5e20":"#6a1b9a";
+ ctx.fillRect(px,py+28,28,16);
+ ctx.fillRect(px+4,py+44,6,16);
+ ctx.fillRect(px+18,py+44,6,16);
+}
+
+function drawMenu(){
+ ctx.fillStyle="#020824";ctx.fillRect(0,0,360,640);
+ drawStars();
+ ctx.fillStyle="#00ff6a";
+ ctx.font="bold 28px monospace";
+ ctx.textAlign="center";
+ ctx.fillText("EROWNIE GAME",180,300);
+ ctx.font="14px monospace";
+ ctx.fillText("DOKUN & BAŞLA",180,340);
+}
+
+function drawKips(){
+ ctx.fillStyle="#020824";ctx.fillRect(0,0,360,640);
+ drawStars();
+ drawPlayer(166,260,true);
+ if(frame%40<20){
+  ctx.fillStyle="#fff";
+  ctx.font="bold 26px monospace";
+  ctx.fillText("KIPS",260,240);
+ }
+}
+
+function drawSelect(){
+ ctx.fillStyle="#020824";ctx.fillRect(0,0,360,640);
+ drawStars();
+ drawPlayer(166,240,false);
+ ctx.fillStyle="#00ff6a";
+ ctx.font="14px monospace";
+ ctx.textAlign="center";
+ ctx.fillText("KIYAFETİNİ SEÇ",180,330);
+ ctx.fillStyle="#1b5e20";ctx.fillRect(40,400,120,40);
+ ctx.fillStyle="#6a1b9a";ctx.fillRect(200,400,120,40);
+ ctx.fillStyle="#fff";
+ ctx.fillText("YEŞİL",100,426);
+ ctx.fillText("MOR",260,426);
+}
+
+function background(){
+ ctx.fillStyle="#1a237e";ctx.fillRect(0,0,360,640);
+ drawStars();
+ trees.forEach(t=>{
+  t.x-=1.5;if(t.x<-40)t.x=360+120;
+  ctx.fillStyle="#5d4037";ctx.fillRect(t.x,groundY-80,20,80);
+  ctx.fillStyle="#2e7d32";
+  for(let y=0;y<3;y++)
+   for(let k=0;k<3;k++)
+    ctx.fillRect(t.x-10+k*20,groundY-100-y*20,20,20);
+ });
+ ctx.fillStyle="#424242";ctx.fillRect(0,groundY,360,160);
+ roadOffset=(roadOffset+4)%40;
+ ctx.fillStyle="#fff";
+ for(let i=0;i<10;i++)
+  ctx.fillRect(i*40-roadOffset,groundY+70,20,4);
+}
+
+function update(){
+ player.vy+=0.8;player.y+=player.vy;
+ if(player.y>=groundY-player.h){
+  player.y=groundY-player.h;
+  player.vy=0;player.onGround=true;
+ }
+ if(frame%120===0) spawnRock();
+ rocks.forEach(r=>{
+  r.x-=4;
+  if(player.x<r.x+r.w&&player.x+player.w>r.x&&
+     player.y<r.y+r.h&&player.y+player.h>r.y)
+   scene="over";
+ });
+ rocks=rocks.filter(r=>r.x>-30);
+ score++;if(score>=WIN_SCORE) scene="win";
+}
+
+function drawRocks(){
+ ctx.fillStyle="#616161";
+ rocks.forEach(r=>ctx.fillRect(r.x,r.y,r.w,r.h));
+}
+
+function drawWin(){
+ ctx.fillStyle="#020824";ctx.fillRect(0,0,360,640);
+ drawStars();
+ let j=Math.sin(frame*0.2)*10;
+ drawPlayer(166,300-j);
+ ctx.fillStyle="#ffd600";
+ ctx.fillRect(190,320-j,12,20);
+ ctx.fillStyle="#00ff6a";
+ ctx.font="14px monospace";
+ ctx.textAlign="center";
+ ctx.fillText("aslında sadece ronaldocular kazanıyor",180,200);
+ ctx.fillText("DOKUN & MENÜ",180,520);
+}
+
+function drawOver(){
+ ctx.fillStyle="#000";ctx.fillRect(0,0,360,640);
+ ctx.fillStyle="#00ff6a";
+ ctx.font="14px monospace";
+ ctx.textAlign="center";
+ ctx.fillText("messiciler kaybediyor zaten",180,260);
+ ctx.font="22px monospace";
+ ctx.fillText("GAME OVER",180,300);
+ ctx.font="14px monospace";
+ ctx.fillText("TEKRAR DENEYİNİZ",180,340);
+}
+
+function loop(){
+ frame++;
+ if(scene==="menu") drawMenu();
+ if(scene==="kips") drawKips();
+ if(scene==="select") drawSelect();
+ if(scene==="game"){background();update();drawRocks();drawPlayer(player.x,player.y);}
+ if(scene==="win") drawWin();
+ if(scene==="over") drawOver();
+ requestAnimationFrame(loop);
+}
+loop();
+
+/* FULLSCREEN */
+document.getElementById("fs").onclick=()=>{
+ const d=document.documentElement;
+ if(d.requestFullscreen)d.requestFullscreen();
+ else if(d.webkitRequestFullscreen)d.webkitRequestFullscreen();
+};
+</script>
+
+</body>
+</html>
